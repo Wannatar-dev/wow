@@ -1,0 +1,44 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#151d18"><title>Feral Gear Planner</title><style>body{background:#151d18;color:#eee;font:16px system-ui;max-width:760px;margin:auto;padding:18px}h1,h2{color:#e4c78c}a{color:#a7d6ff}section,article{background:#222e26;border:1px solid #405344;border-radius:12px;padding:14px;margin:12px 0}article{background:#18221c}button,select,input{font:inherit;accent-color:#a6c58e}button,select{background:#344a39;color:white;border:1px solid #607963;border-radius:8px;padding:10px}input[type=range]{width:100%}label{display:inline-block;padding:8px}small{color:#b4c29f}strong{color:#add0ff}.stat{color:#b4db99}.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}</style></head><body><a href="../">← Toolbox</a><h1>Feral Gear Planner</h1><p>Wannatar · Horde · Solo</p><section><div class="row"><b>Niveau <span id="n"></span></b><button id="minus">−</button><button id="plus">+</button></div><input id="level" type="range" min="10" max="60" value="38"><label>Profil <select id="mode"><option value="solo">Solo hybride</option><option value="cat">Félin</option><option value="bear">Ours</option></select></label><div id="sources"></div><label><input id="future" type="checkbox"> 5 prochains niveaux</label><label><input id="hide" type="checkbox"> Masquer obtenus</label><label>Écart donjon <select id="margin"><option>15</option><option>10</option><option>20</option><option>0</option></select></label><label>Emplacement <select id="slot"><option value="">Tous</option></select></label></section><p id="count"></p><div id="results"></div><section><small>Prototype : catalogue initial non exhaustif, données reprises de la première proposition et non vérifiées individuellement sur Forever. Les niveaux de quête et difficulté solo sont indicatifs. Scores heuristiques, hors procs, armure et bonus de set. Vérifier les fiches en jeu avant achat.</small></section><script>
+const $=id=>document.getElementById(id);
+const categories=['BoE / HV','Craft','Quête','Donjon','Rare / Élite','Réputation'];
+const slots=['Arme','Tête','Cou','Épaules','Dos','Torse','Poignets','Mains','Taille','Jambes','Pieds','Anneaux','Bijoux','Idole'];
+// name, slot, level, category, source, agility, strength, stamina, spirit, AP, DPS, dungeon level
+const data=[
+['Gloves of the Fang','Mains',14,0,'Wailing Caverns / HV',6,4],
+['Deviate Scale Belt','Taille',18,1,'Leatherworking',5,3,6],
+['Dark Leather Pants','Jambes',18,1,'Leatherworking',8],
+['Feet of the Lynx','Pieds',19,0,'World drop / HV',8,3],
+['Glowing Lizardscale Cloak','Dos',18,3,'Skum — Wailing Caverns',6,0,0,0,0,0,22],
+['Manual Crowd Pummeler','Arme',29,3,'Gnomeregan',5,16,0,0,0,29,32],
+['Triprunner Dungarees','Jambes',33,3,'Rig Wars — Gnomeregan',18,3,6,0,0,0,35],
+['Mograine’s Might','Arme',39,3,'Scarlet Monastery',0,8,14,0,0,38.82,42],
+['Excelsior Boots','Pieds',40,2,'Excelsior — Stranglethorn',9,7],
+['Fleshhide Shoulders','Épaules',40,3,'Glutton — Razorfen Downs',6,5,15,0,0,0,40],
+['Ethereal Talisman','Cou',45,2,'The Crown of Will — Hillsbrad',4,5,6],
+['Taran Icebreaker','Arme',47,0,'World drop / HV',0,0,14,0,0,49.7],
+['Grizzled Pelt','Torse',50,3,'A Better Ingredient — Sunken Temple',16,17,13,0,0,0,52],
+['Rune of the Guard Captain','Bijoux',50,2,'Revantusk Village',0,0,0,0,14],
+['Blackstone Ring','Anneaux',50,3,'Princess Theradras — Maraudon',0,0,6,0,20,0,51],
+['Albino Crocscale Boots','Pieds',50,3,'Rotgrip — Maraudon',20,0,5,0,0,0,51],
+['Idol of Ferocity','Idole',52,3,'Lord Roccor — BRD',0,0,0,0,0,0,53],
+['Warbear Woolies','Jambes',60,1,'Leatherworking / Timbermaw',18,28],
+['Timbermaw Brawlers','Mains',60,1,'Leatherworking / Timbermaw',14,21,9],
+['Might of the Timbermaw','Taille',60,1,'Leatherworking / Timbermaw',14,21,9]
+];
+let state={level:38,mode:'solo',owned:[],sources:categories.map((_,i)=>i),margin:15,future:false,hide:false,slot:''};
+try{Object.assign(state,JSON.parse(localStorage.getItem('feral-v1')||'{}'))}catch{}
+const weights={solo:[1.9,1.8,1.1,.75,1,12],cat:[2.1,2,.4,.25,1,14],bear:[1.4,1.7,2.1,.5,1,10]};
+const score=a=>weights[state.mode].reduce((s,w,i)=>s+w*(a[5+i]||0),0);
+$('sources').innerHTML=categories.map((c,i)=>'<label><input type="checkbox" data-source="'+i+'" '+(state.sources.includes(i)?'checked':'')+'> '+c+'</label>').join('');
+$('slot').innerHTML+=[...slots].map(s=>'<option>'+s+'</option>').join('');
+for(const k of ['level','mode','margin','slot'])$(k).value=state[k];
+for(const k of ['future','hide'])$(k).checked=state[k];
+function render(){try{localStorage.setItem('feral-v1',JSON.stringify(state))}catch{} $('n').textContent=state.level;$('level').value=state.level;
+const list=data.filter(a=>a[2]<=state.level+(state.future?5:0)&&state.sources.includes(a[3])&&(!a[11]||state.level>=a[11]+state.margin||state.margin===0)&&(!state.hide||!state.owned.includes(a[0])));
+$('count').textContent=list.length+' objets disponibles selon les filtres · '+state.owned.length+' obtenus';
+$('results').innerHTML=slots.filter(s=>!state.slot||state.slot===s).map(s=>{const a=list.filter(i=>i[1]===s).sort((a,b)=>(b[2]<=state.level)-(a[2]<=state.level)||score(b)-score(a));return '<section><h2>'+s+'</h2>'+(a.length?a.map((i,j)=>'<article><div class="row"><strong>'+i[0]+'</strong><b>'+score(i).toFixed(1)+'</b></div><small>'+(j===0?'Choix 1':'Alternative '+j)+' · Niv. '+i[2]+' · '+categories[i[3]]+'</small><p class="stat">'+['AGI','FOR','END','ESP','PA','DPS'].map((k,n)=>i[n+5]?i[n+5]+' '+k:'').filter(Boolean).join(' · ')+'</p><p>'+i[4]+'</p><div class="row"><a href="https://www.google.com/search?q='+encodeURIComponent('WoW Forever '+i[0])+'" target="_blank" rel="noopener">Rechercher la fiche ↗</a><label><input type="checkbox" data-owned="'+data.indexOf(i)+'" '+(state.owned.includes(i[0])?'checked':'')+'> Obtenu</label></div></article>').join(''):'<small>Aucun candidat dans le catalogue initial.</small>')+'</section>'}).join('')}
+for(const k of ['level','mode','margin','slot','future','hide'])$(k).oninput=e=>{state[k]=['future','hide'].includes(k)?e.target.checked:['level','margin'].includes(k)?+e.target.value:e.target.value;render()};
+$('minus').onclick=()=>{state.level=Math.max(10,state.level-1);render()};$('plus').onclick=()=>{state.level=Math.min(60,state.level+1);render()};
+$('sources').onchange=e=>{const i=+e.target.dataset.source;state.sources=e.target.checked?[...new Set([...state.sources,i])]:state.sources.filter(x=>x!==i);render()};
+$('results').onchange=e=>{if(e.target.dataset.owned!==undefined){const n=data[+e.target.dataset.owned][0];state.owned=e.target.checked?[...new Set([...state.owned,n])]:state.owned.filter(x=>x!==n);render()}};render();
+</script></body></html>
